@@ -1,6 +1,7 @@
-# teaching-assistant-skill
-将课程 PDF 和 Excel 成绩表自动转化为家长反馈、课堂总结及个性化错题资料的便携式 Agent  Skill。
-# how to start
-go to tell your agent to clone this repo and just go to Scrolling through videos
-# what your agent will do
-handle with the fucking feedback ,tell the fucking parent how to put their fucking anxiety and tell their stupid child which just like themselves how to improve their fucking grades ,but it probaply will not work.
+# Teaching Assistant Skill
+A portable agent skill that automatically turns course PDFs and Excel grade sheets into parent feedback, class summaries, and personalized materials for reviewing mistakes.
+# How to Start
+Tell your agent to clone this repository, dump the whole mess in its lap, and go doomscroll on your phone.
+# What Your Agent Will Do
+It’ll handle the fucking feedback, tell parents how to keep their anxiety in check, and tell their stupid kids—who are just like them—how to improve their fucking grades.
+It probably won’t work, though.
