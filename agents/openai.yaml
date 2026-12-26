@@ -1,0 +1,4 @@
+interface:
+  display_name: "shit"
+  short_description: "Assistant teacher workflow"
+  default_prompt: "Use $shit to initialize a term workspace, generate daily-summary workbooks, process teaching files, prepare parent feedback, or create class posts."
