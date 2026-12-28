@@ -22,6 +22,7 @@ def load_module(module_name: str, file_name: str):
 
 write_feedback_config_mod = load_module("write_feedback_config_mod", "write_feedback_config.py")
 generate_feedback_mod = load_module("generate_feedback_mod", "generate_feedback_from_source.py")
+direct_feedback_mod = load_module("direct_feedback_mod", "write_direct_feedback.py")
 
 
 def infer_lecture_number(path: Path) -> int | None:
@@ -67,10 +68,22 @@ def run_feedback_workflow(
     student_overrides_path: str | None = None,
     personalized_only: bool = False,
     parent_status: bool = False,
+    student_feedback_path: str | None = None,
 ):
     raw_path = Path(raw_score_path)
     if not raw_path.exists():
         raise FileNotFoundError(f"Raw score workbook not found: {raw_path}")
+
+    if student_feedback_path is not None:
+        if any((lecture_config_path, template_path, payload_path, created_config_path, personalized_only)):
+            raise ValueError("Direct student feedback cannot be combined with a lecture config, payload, or personalized-only mode.")
+        output_path = Path(feedback_output_path) if feedback_output_path else raw_path.parent.parent / "feedback_outputs" / default_output_name(raw_path)
+        direct_feedback_mod.write_direct_feedback(str(raw_path), student_feedback_path, str(output_path), score_sheet)
+        return {
+            "config_path": None,
+            "feedback_output_path": str(output_path),
+            "feedback_text_output_path": None,
+        }
 
     config_path = Path(lecture_config_path) if lecture_config_path else None
 
@@ -143,7 +156,8 @@ def parse_args():
         dest="template_path",
         help="Optional template path for missing configs. Defaults to the skill's bundled clean template.",
     )
-    parser.add_argument("--payload", dest="payload_path", help="UTF-8 JSON payload path for missing configs.")
+    parser.add_argument("--payload", dest="payload_path", help="Legacy UTF-8 JSON payload used to create a lecture config.")
+    parser.add_argument("--student-feedback", dest="student_feedback_path", help="UTF-8 JSON containing agent-generated feedback for every student.")
     parser.add_argument("--created-config", dest="created_config_path", help="Output path for a newly created config.")
     parser.add_argument("--sheet", default=0, help="Worksheet name or index, default 0.")
     parser.add_argument(
@@ -176,6 +190,7 @@ if __name__ == "__main__":
         student_overrides_path=args.student_overrides_path,
         personalized_only=args.personalized_only,
         parent_status=args.parent_status,
+        student_feedback_path=args.student_feedback_path,
     )
     if result["config_path"] is not None:
         print(result["config_path"])

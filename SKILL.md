@@ -5,37 +5,13 @@ description: Process teaching-assistant workbooks, lesson PDFs, class scan PDFs,
 
 # Teaching Assistant Workflow
 
-This skill turns one lesson's source files into usable teaching artifacts. Keep three facts separate throughout the workflow.
+Keep these facts separate.
 
 - `observed_problem` comes from scores, wrong-question records, or visible student work.
-- `assistant_action` is an internal record of what the assistant actually did.
-- `student_mastery` stays unknown until a later check provides evidence.
+- `assistant_action` records what the assistant did internally.
+- `student_mastery` remains unknown until a later check provides evidence.
 
-Parent feedback uses the observed problem, the visible error表现, and the key solving relation or method. For medium- and low-score students, add a lesson-level `parent_focus_low` or `parent_focus_medium` entry when a repeated question type needs targeted practice. State the core idea in plain language, such as a defining relation or an invariant, rather than naming a vague knowledge point. This is a practice direction, not a homework assignment. It does not ask the family to find a question, promise a later exercise, or claim that the student has solved or mastered the problem.
-
-## Runtime
-
-The repository does not include `.runtime`. Each agent creates it locally with `scripts/install_runtime.py`, and Git ignores the generated directory. Windows agents can use `scripts/install_runtime.ps1`. Linux agents may also use the `scripts/ensure_runtime.sh` wrapper.
-
-Resolve the skill runtime once before using a bundled script.
-
-Windows PowerShell:
-
-```powershell
-$PYTHON = & .\scripts\install_runtime.ps1
-```
-
-macOS, Linux, or WSL:
-
-```bash
-PYTHON="$(python3 scripts/install_runtime.py)"
-```
-
-Use `"$PYTHON"` for the bundled Python scripts. Keep generated dependencies inside `shit/.runtime`.
-
-## Workspace layout
-
-Use the active ASCII workspace root and keep shared material at class-type level.
+## Workspace
 
 ```text
 <workspace_root>/<subject>/
@@ -52,41 +28,95 @@ Use the active ASCII workspace root and keep shared material at class-type level
     scan_review/
 ```
 
-Lecture configs are shared by class type and lecture. A class's raw score workbook remains the source for that class's scores and wrong-question IDs.
-
-## Intake
-
-Find only the files needed by the selected branch.
-
-- Feedback needs the raw score workbook and the lecture config.
-- A missing lecture config needs the current test or analysis PDF and a template.
-- Scan review accepts one large class PDF or several PDFs. Pages for one student should be contiguous, but the user does not need to split or rename every page.
-- The preferred raw-score layout adds `每人页数`, `扫描文件`, `扫描页码`, and optional `卷面备注` after the existing score columns. Put one integer under `每人页数`, such as `3`, to divide each scan PDF into three-page student blocks. Use row-level `扫描页码` only for exceptions.
-- A class post needs the validated feedback, current raw scores, and the daily-summary workbook.
-
-## Branch selection
+## Branches
 
 - `Init` creates missing term and class folders.
-- `Daily Summary Workbook` creates the reusable lesson-summary workbook from a PDF.
-- `Feedback` creates parent feedback from scores and a lecture config.
-- `Scan Review` indexes class scan PDFs, connects page ranges to the roster, and records internal diagnosis evidence.
+- `Daily Summary Workbook` creates a lesson-summary workbook from a PDF.
+- `Feedback` creates direct PDF-to-parent feedback from scores and the current lesson PDF.
+- `Scan Review` maps scan pages to students and records internal evidence.
 - `Wrong-Question Summary` and `Wrong-Question Books` build cumulative wrong-question outputs.
 - `Class Post Drafting` creates publishable class-summary text.
 
-Read the matching reference before editing or generating that branch.
+Read the matching reference before editing a branch.
 
 - `references/feedback-config-spec.md`
 - `references/feedback-from-pdf-workflow.md`
-- `references/scan-review-workflow.md`
 - `references/feedback-style-profiles.md`
+- `references/scan-review-workflow.md`
 - `references/daily-summary-workflow.md`
 - `references/wrong-question-book-workflow.md`
 
-## Feedback
+## Parent feedback
 
-The lecture config is an internal question bank. `Sheet1` stores score-tier introductions and optional parent-facing focus directions such as `parent_focus_low` and `parent_focus_medium`. `Sheet2` stores the internal `解析文本`. It may also contain a short `家长摘要` column for compact parent output.
+Write a short message that sounds like a teacher talking to this family. The message should leave the parent pleased, calmer, or clear about what the child is working on.
 
-Use the fixed entry point.
+### Single-request intake and privacy
+
+The default workflow is self-contained in the current session. Do not launch a subagent or a new thread for ordinary feedback generation. Do not send student data, scan files, or internal prompts to another session. Do not expose agent logs or information from another class.
+
+When the user says something like `生成 sunday 班第15讲`, resolve the inputs automatically.
+
+1. Parse the class name and lecture number.
+2. Search the active workspace for `classes/<class>/raw_scores/lectureN_raw_scores.xlsx`.
+3. Use the matching `scan_inputs/lectureN` directory when it exists.
+4. Use `materials/pdf/lectureN_analysis.pdf` when it exists, otherwise use the current test PDF found with the class inputs.
+5. If more than one subject directory matches, use the current subject context. Ask only when the match remains genuinely ambiguous.
+
+Read only the resolved class and lecture files. Do not rely on context from a previous conversation.
+
+Every entry follows this shape.
+
+1. Start with `家长您好，` and put the child's full name, score, and full score in the same first sentence. Use a form such as `家长您好，孩子这次16/20……` or `家长您好，孩子这次16分（满分20分）……`. Never omit the full score.
+2. 完整姓名只写一次。Later references use `孩子`. Do not use a surname alone or `他/她`.
+3. Use one evidence sentence with one to three accurate question numbers and an ordinary-language pattern. Preserve sub-question IDs. `7(2)` becomes `第7题第（2）问` or `第7题第二问`.
+4. Include one short sentence with the key idea, the question-type approach, or a clear presentation habit. State a concept or relationship in ordinary language. Prefer a declarative sentence such as `这类题的关键是把电流方向和周围磁场方向对应起来` or `图像题的关键是看清坐标轴和变化趋势`. Do not write an instruction chain or a template phrase such as `先……再……`, `逐个……最后……`, `把……换成……`, `抓住一个核心`, `概念和图形接不上`, or `孩子需要……`.
+5. End with `[太阳][加油]`.
+
+Use about three sentences. The evidence sentence and the core-understanding sentence may be combined when the result remains natural.
+
+For high scores, praise what the child handled well. For medium and low scores, explain the paper's supported difficulty or ability demand before locating the current question-type gap. A low score should describe a demanding type that is not familiar enough yet, not judge the child's overall ability. Keep one positive fact in view. Do not promise score recovery.
+
+If scans have not been inspected, describe patterns as inferences from scores and wrong-question IDs. Never claim that a child漏掉、少看、没看、看错、混淆、 or 忘了 a condition. A scan of the original test does not prove later correction or mastery.
+
+Keep the final message spoken and specific. Remove report language, empty praise, fear-first reassurance, meta-emotion instructions, formulas, calculation chains, and step-by-step solutions. Avoid telling the parent how to feel. Use ordinary subject words only when they help the parent understand the child's current question type.
+
+Translate technical terms into parent language. Avoid named laws and specialist labels such as `等效电流`, `安培力`, `右手定则`, `叠加`, `合场`, `分场`, and `磁感应强度` when a plain description works. Say `导线中的电流方向`, `周围磁场的方向`, `几根导线一起作用`, or `磁场大小` instead. Keep a technical term only when removing it would make the core idea unclear.
+
+The core-understanding sentence can be as short as `这类题先看清物体经历了什么变化，再判断能量怎么变` or `图像题先看坐标轴和变化趋势`. A presentation reminder is allowed only when the scan clearly shows missing reasoning, formulas, units, or a conclusion.
+
+### Final check
+
+- latest raw score and wrong-question IDs are preserved
+- greeting and name rule are correct
+- exactly one to three question numbers support the pattern
+- sub-question numbers are accurate
+- one core idea or habit is present
+- no unsupported handwriting claim
+- no formula, solution chain, technical report, or empty template phrase
+- every entry ends with `[太阳][加油]`
+
+## Feedback workflow
+
+The default path is direct PDF-to-feedback. Read the current test or analysis PDF and the latest raw-score workbook. Use an internal UTF-8 JSON payload only when useful, then write the final workbook with `run_feedback_workflow.py`.
+
+```json
+{
+  "students": {
+    "学生姓名": "家长您好，……[太阳][加油]"
+  }
+}
+```
+
+```bash
+"$PYTHON" "$SKILL_DIR/scripts/run_feedback_workflow.py" \
+  <raw_scores.xlsx> \
+  --student-feedback <student_feedback.json> \
+  --feedback-output <feedback_outputs/lectureN_parent_feedback.xlsx>
+```
+
+The direct PDF path does not create a lecture config workbook. The old config-driven path remains available for existing workbooks.
+
+The direct writer validates the parent-facing rules before saving. If it reports a forbidden phrase, missing full score, wrong greeting, wrong ending, or an instruction chain, revise the draft and run it again. Do not bypass the validator by writing the workbook manually.
 
 ```bash
 "$PYTHON" "$SKILL_DIR/scripts/run_feedback_workflow.py" \
@@ -96,49 +126,40 @@ Use the fixed entry point.
   --parent-status
 ```
 
-`--parent-status` uses a compact fixed opening, then `家长摘要` when available. Each `家长摘要` should state what went wrong and the key relation or method that resolves it. If a lesson has a repeated weak question type, add `parent_focus_low` or `parent_focus_medium` to state the targeted practice direction and the core idea behind it. If a legacy config has no `家长摘要`, it compresses the internal explanation as a fallback. It never exposes the full internal explanation or legacy score-tier prose automatically.
+Do not assign correction work, ask the family to find a question, promise a later exercise, or claim correction or mastery.
 
-If the lecture config is missing, derive the tested topics, question keys, and internal explanations from the current test PDF, write a structured JSON payload, and call the same workflow with `--payload`.
+## Scan review
 
-Existing external examples are style references only. Select `math_legacy` or `physics_legacy` only when the user asks to preserve that style. Use `compact` for new feedback.
+Put one integer under `每人页数` in the raw workbook. A value of `3` creates three-page student blocks.
 
-## Scan Review
-
-Run the indexing script on the intake folder.
+When a block's first page has a handwritten student name, use that name as the primary mapping key. Use the raw table's score and wrong-question IDs to cross-check unclear handwriting. Do not map by roster order when names are visible. Keep `scan_index.json` as the mapping record and mark any remaining ambiguity.
 
 ```bash
 "$PYTHON" "$SKILL_DIR/scripts/run_scan_review_workflow.py" <intake_root> \
   --score-workbook <raw_scores.xlsx> \
-  --source-test-pdf <blank_test.pdf>
+  --pages-per-student 3
 ```
 
-The script first reads explicit `扫描页码` rows from the raw score workbook. If they are absent, it reads the single integer under `每人页数` and cuts each scan PDF into fixed blocks. A row-level `扫描页码` entry overrides that student's matching block while the remaining pages stay indexed. If that is absent, it uses the blank test PDF page count when available, renders contact-sheet PDFs, infers fixed page blocks, and writes `scan_review/scan_index.json`.
+Inspect contact sheets and read only mapped pages needed for ownership, partial credit, drawings, or presentation evidence. Use `student_mastery_unknown` unless a later check provides evidence.
 
-Inspect the contact sheets for ambiguous page ranges. Then read only the contiguous pages needed for each student's wrong questions, free-response work, drawings, or partial credit.
+Internal diagnosis fields are `student`, `question_id`, `observed_problem`, `evidence_pages`, `assistant_action`, `assistant_action_evidence`, `student_mastery`, `status`, and `presentation_issue`.
 
-The internal diagnosis table uses these fields.
+## Runtime
 
-- student
-- question_id
-- observed_problem
-- evidence_pages
-- assistant_action
-- assistant_action_evidence
-- student_mastery
-- status
-- presentation_issue
+The repository does not include `.runtime`. Each agent creates it locally with `scripts/install_runtime.py`. Windows agents can use `scripts/install_runtime.ps1`. Linux agents can use `scripts/ensure_runtime.sh`.
 
-Use `student_mastery_unknown` unless a later check provides evidence. A scan of the original test shows what was written on that test. It does not show that the student later corrected or mastered the method.
+```bash
+PYTHON="$(python3 scripts/install_runtime.py)"
+```
 
-Set `presentation_issue` only when a large-question response omits necessary reasoning steps, formulas, units, or a conclusion. Handwriting that is merely unattractive but still complete and readable does not qualify. A parent reminder may mention the habit of writing the formula, substitution, and conclusion when the missing-step evidence is clear.
+Keep generated dependencies inside `shit/.runtime`.
 
 ## Other branches
 
-Use the existing bundled scripts for initialization, daily summaries, wrong-question books, and class posts. Keep the established artifact order.
+Use the existing bundled scripts for initialization, daily summaries, wrong-question books, and class posts.
 
-1. generate feedback
-2. validate the feedback workbook
-3. generate the class post from current scores
-4. report absolute output paths
+1. generate the artifact
+2. validate it
+3. report the absolute output path
 
-Return the actual files created. Do not claim that a student action or a class post was completed without a generated artifact or explicit evidence.
+Do not claim an action was completed without an artifact or explicit evidence.

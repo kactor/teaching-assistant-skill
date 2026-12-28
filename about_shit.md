@@ -6,7 +6,7 @@ This skill processes score workbooks, lesson PDFs, class scan PDFs, parent feedb
 
 - `Init` creates term and class directories.
 - `Daily Summary Workbook` builds daily-summary workbooks.
-- `Feedback` generates parent feedback from scores and a lecture config.
+- `Feedback` generates personalized parent feedback from the current PDF and scores.
 - `Scan Review` indexes contiguous page blocks and records internal diagnosis.
 - `Class Post Drafting` prepares class-summary text.
 - `Wrong-Question Summary` and `Wrong-Question Books` aggregate wrong questions and produce PDF books.
@@ -28,7 +28,9 @@ This skill processes score workbooks, lesson PDFs, class scan PDFs, parent feedb
     └── scan_review/
 ```
 
-Lecture configs are shared by class type. Score workbooks and scan files belong to individual classes.
+The current lesson PDF and raw score workbook drive the default feedback path. Lecture configs remain available for legacy workbooks. Score workbooks and scan files belong to individual classes.
+
+When a user names a class and lecture without paths, resolve the matching raw workbook, analysis or test PDF, and scan directory inside the active workspace. Ordinary feedback generation stays in the current session and does not send student data to another agent or thread.
 
 ## Input contract
 
@@ -41,6 +43,8 @@ Scan review accepts one class PDF or several PDFs. The score workbook may add th
 ```
 
 Enter one value under `每人页数`, such as `3`, to split each PDF into `1–3`, `4–6`, and subsequent blocks. Use row-level `扫描页码` for exceptional ranges.
+
+When a block's first page has a handwritten name, map by that name and use the score and wrong-question columns to cross-check unclear handwriting. Do not use roster order when names are visible.
 
 ## Feedback boundary
 
